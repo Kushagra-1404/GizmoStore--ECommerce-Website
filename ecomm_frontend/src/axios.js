@@ -1,8 +1,8 @@
 import axios from "axios";
 
 const instance = axios.create({
-    // baseURL: "http://localhost:8080",
-    baseURL:"https://ecomm-backend-pjcq.onrender.com",
+    // set in ecomm_frontend/.env (or .env.local to override on your machine)
+    baseURL: process.env.REACT_APP_API_URL,
 });
 
 export default instance;

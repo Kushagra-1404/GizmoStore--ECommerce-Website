@@ -25,7 +25,7 @@ function CheckoutForm() {
     try {
       //fetching our client-secret from backend
       const { client_secret } = await fetch(
-        "https://ecomm-backend-pjcq.onrender.com/create-payment",
+        `${process.env.REACT_APP_API_URL}/create-payment`,
         {
           method: "POST",
           headers: {
