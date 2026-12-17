@@ -31,7 +31,7 @@ function App() {
     //msgObj will be storing the notification object received from backend (related to order shipped marked by admin)
     socket.off("notification").on("notification", (msgObj, user_id) => {
       // if the notification is for that specific user 
-      if (user_id === user._id) {
+      if (user_id === user.id) {
         dispatch(addNotification(msgObj));
       }
     });

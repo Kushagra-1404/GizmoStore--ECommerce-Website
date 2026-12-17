@@ -19,8 +19,10 @@ function CategoryPage() {
   //using axios to send the get request
   useEffect(() => {
     setLoading(true);
+    //"all" means no filter; otherwise GET /api/products?category=phones
+    const params = category === "all" ? {} : { category };
     axios
-      .get(`/products/category/${category}`)
+      .get("/api/products", { params })
       .then(({ data }) => {
         setLoading(false);
         setProducts(data);
@@ -41,10 +43,10 @@ function CategoryPage() {
   );
 
   //to display each product (whose name is in search container)
-  function ProductSearch({ _id, category, name, pictures }) {
+  function ProductSearch({ id, category, name, pictures }) {
     return (
       <ProductPreview
-        _id={_id}
+        id={id}
         category={category}
         name={name}
         pictures={pictures}

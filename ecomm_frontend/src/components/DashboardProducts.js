@@ -8,34 +8,33 @@ import "./DashboardProducts.css";
 
 function DashboardProducts() {
   const products = useSelector((state) => state.products);
-  const user = useSelector((state) => state.user);
 
   // removing the product
-  const [deletProduct, { isLoading, isSuccess }] = useDeleteProductMutation();
+  const [deleteProduct, { isLoading, isSuccess }] = useDeleteProductMutation();
   //function for removing the product
+  //(Day 8: the backend checks the JWT for the ADMIN role instead of trusting a user id)
   function handleDeleteProduct(id) {
-    if (window.confirm("Are you sure?"))
-      deletProduct({ product_id: id, user_id: user._id });
+    if (window.confirm("Are you sure?")) deleteProduct(id);
   }
 
   ///to render details of each product in a table row
-  function TableRow({ pictures, _id, name, price }) {
+  function TableRow({ pictures, id, name, price }) {
     return (
       <tr>
         <td>
           <img src={pictures[0].url} className="dashboard-product-preview" />
         </td>
-        <td>{_id}</td>
+        <td>{id}</td>
         <td>{name}</td>
         <td>{price}</td>
         <td>
           <Button
-            onClick={() => handleDeleteProduct(_id, user._id)}
+            onClick={() => handleDeleteProduct(id)}
             disabled={isLoading}
           >
             Delete
           </Button>
-          <Link to={`/product/${_id}/edit`} className="btn btn-warning">
+          <Link to={`/product/${id}/edit`} className="btn btn-warning">
             Edit
           </Link>
         </td>

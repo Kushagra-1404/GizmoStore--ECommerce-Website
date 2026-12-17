@@ -1,6 +1,7 @@
 package com.gizmostore.product;
 
 import com.gizmostore.product.dto.ProductResponse;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -20,12 +21,17 @@ class ProductServiceTest {
     @Autowired
     ProductService productService;
 
+    @BeforeEach
+    void cleanDatabase() {
+        productRepository.deleteAll(); // tests share one H2 database: start each test empty
+    }
+
     @Test
     void findAllReturnsNewestFirstWithPictures() {
         productRepository.save(product("Old phone", "phones"));
         productRepository.save(product("New laptop", "laptops"));
 
-        List<ProductResponse> products = productService.findAll();
+        List<ProductResponse> products = productService.findAll(null);
 
         assertThat(products).extracting(ProductResponse::name)
                 .containsExactly("New laptop", "Old phone");

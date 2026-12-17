@@ -17,15 +17,15 @@ function NewProduct() {
     useCreateProductMutation();
 
   function handleRemoveImg(imgObj) {
-    setImgToRemove(imgObj.public_id);
+    setImgToRemove(imgObj.publicId);
     //using axios to send req to the backend to remove the image
     //from the cloudinary storage
     axios
-      .delete(`/images/${imgObj.public_id}/`)
+      .delete(`/api/images/${imgObj.publicId}`) // backend endpoint arrives on Day 10
       .then((res) => {
         setImgToRemove(null);
         setImages((prev) =>
-          prev.filter((img) => img.public_id !== imgObj.public_id)
+          prev.filter((img) => img.publicId !== imgObj.publicId)
         );
       })
       .catch((e) => console.log(e));
@@ -36,9 +36,9 @@ function NewProduct() {
     if (!name || !description || !price || !category || !images.length) {
       return alert("Please fill out all the fields");
     }
-    createProduct({ name, description, price, category, images }).then(
+    createProduct({ name, description, price, category, pictures: images }).then(
       ({ data }) => {
-        if (data.length > 0) {
+        if (data) {
           setTimeout(() => {
             //to navigate to homepage
             navigate("/");
@@ -62,7 +62,7 @@ function NewProduct() {
           //adding our image to images array
           setImages((prev) => [
             ...prev,
-            { url: result.info.url, public_id: result.info.public_id },
+            { url: result.info.secure_url, publicId: result.info.public_id },
           ]);
         }
       }
@@ -79,7 +79,7 @@ function NewProduct() {
             {isSuccess && (
               <Alert variant="success">Product created with succcess</Alert>
             )}
-            {isError && <Alert variant="danger">{error.data}</Alert>}
+            {isError && <Alert variant="danger">{error.data?.detail || "Something went wrong"}</Alert>}
             <Form.Group className="mb-3">
               <Form.Label>Product name</Form.Label>
               <Form.Control
@@ -141,7 +141,7 @@ function NewProduct() {
                   <div className="image-preview">
                     <img src={image.url} />
                     {/* to hide the icon after it is being clicked */}
-                    {imgToRemove != image.public_id && (
+                    {imgToRemove !== image.publicId && (
                       //icon for removing image
                       //bringing from font-awesome //link in index.html
                       <i

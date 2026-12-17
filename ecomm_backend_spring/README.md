@@ -56,24 +56,43 @@ Or run `GizmostoreApplication` from IntelliJ. On startup Hibernate creates the t
 curl http://localhost:8080/api/products
 ```
 
-The result is `[]` because the database is empty. Add a product by hand (Day 2 adds the
-API for this, and Day 6 adds a seeder):
+The result is `[]` because the database is empty. Create a product (in Postman, or with curl):
 
-```sql
-INSERT INTO products (name, description, price, category, created_at, updated_at)
-VALUES ('iPhone 15', 'Apple smartphone, 128 GB', 799.00, 'phones', now(), now());
-
-INSERT INTO product_images (product_id, position, url, public_id)
-VALUES (currval('products_id_seq'), 0,
-        'https://res.cloudinary.com/demo/image/upload/sample.jpg', 'sample');
+```bash
+curl -X POST http://localhost:8080/api/products \
+  -H "Content-Type: application/json" \
+  -d '{"name":"iPhone 15","description":"Apple smartphone, 128 GB","price":799,
+       "category":"phones",
+       "pictures":[{"url":"https://res.cloudinary.com/demo/image/upload/sample.jpg","publicId":"sample"}]}'
 ```
 
-Calling the endpoint again returns:
+The response is `201 Created` with the new product:
 
 ```json
-[{"id":1,"name":"iPhone 15","description":"Apple smartphone, 128 GB","price":799.00,
-  "category":"phones","pictures":[{"url":"https://res.cloudinary.com/demo/image/upload/sample.jpg","publicId":"sample"}]}]
+{"id":1,"name":"iPhone 15","description":"Apple smartphone, 128 GB","price":799,
+ "category":"phones","pictures":[{"url":"https://res.cloudinary.com/demo/image/upload/sample.jpg","publicId":"sample"}]}
 ```
+
+### Product endpoints
+
+| Method | URL | Result |
+|---|---|---|
+| GET | `/api/products` | all products, newest first |
+| GET | `/api/products?category=phones` | one category |
+| GET | `/api/products/{id}` | one product, or `404` |
+| GET | `/api/products/{id}/similar` | up to 5 others from the same category |
+| POST | `/api/products` | `201` + `Location` header, or `400` with field errors |
+| PUT | `/api/products/{id}` | replaces all fields and pictures |
+| DELETE | `/api/products/{id}` | `204`, or `404` |
+
+Errors always have the same JSON shape (`ProblemDetail`):
+
+```json
+{"title":"Bad Request","status":400,
+ "detail":"price: must be at least 0.01","errors":{"price":"must be at least 0.01"}}
+```
+
+All endpoints are open until Day 8–9, when login and admin-only rules arrive.
 
 ### 6. Run the tests
 
@@ -90,7 +109,7 @@ so they don't need Postgres.
 src/main/java/com/gizmostore
 ├─ GizmostoreApplication.java   entry point
 ├─ config/      SecurityConfig (permitAll until Day 8), CorsConfig
-├─ common/      BaseEntity (id, createdAt, updatedAt)
+├─ common/      BaseEntity, GlobalExceptionHandler (JSON errors), NotFoundException
 ├─ product/     Product, ProductImage, ProductRepository, ProductService, ProductController, dto/
 └─ user/        User (email/password + Google in one table), Role, UserRepository
                 (still to come: auth/, security/, cart/, order/, payment/, notification/)
@@ -104,12 +123,21 @@ feature into a microservice later.
 
 ## Connect the React frontend
 
-The frontend reads its backend URL from `REACT_APP_API_URL` (see `../ecomm_frontend/.env`).
-To point it at this backend, create `ecomm_frontend/.env.local` containing:
+The frontend reads its backend URL from `REACT_APP_API_URL` in `../ecomm_frontend/.env`,
+which points at `http://localhost:8080` (this backend). Run both:
 
-```
-REACT_APP_API_URL=http://localhost:8080
+In `ecomm_backend_spring/`:
+
+```bash
+./mvnw spring-boot:run
 ```
 
-Then restart `npm start`. The pages won't work against this backend until **Day 2**,
-which moves the frontend to the new `/api/...` URLs and `id` fields.
+In `ecomm_frontend/` (opens `localhost:3001`):
+
+```bash
+npm install && npm start
+```
+
+Since Day 2 these work against this backend: home page, categories, product pages, and
+the admin product list, edit and delete. Login, cart, orders and notifications still use
+the old Node routes until Days 3, 4, 5 and 11.

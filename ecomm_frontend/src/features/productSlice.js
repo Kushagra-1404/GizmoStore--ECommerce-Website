@@ -15,12 +15,19 @@ export const productSlice = createSlice({
             return action.payload;
         },
     },
-    //updating the 'products' state whenever any ot these endpoints get fulfilled
-    //updating it to payload i.e  to the new products state returned from backend
+    //the backend returns only the product that changed, so we update
+    //that one item in the list instead of replacing the whole list
     extraReducers: (builder) => {
-        builder.addMatcher(appApi.endpoints.createProduct.matchFulfilled, (_, { payload }) => payload);
-        builder.addMatcher(appApi.endpoints.updateProduct.matchFulfilled, (_, { payload }) => payload);
-        builder.addMatcher(appApi.endpoints.deleteProduct.matchFulfilled, (_, { payload }) => payload);
+        //new product goes first (the list is newest first)
+        builder.addMatcher(appApi.endpoints.createProduct.matchFulfilled, (state, { payload }) => [payload, ...state]);
+        //replace the product that has the same id
+        builder.addMatcher(appApi.endpoints.updateProduct.matchFulfilled, (state, { payload }) =>
+            state.map((product) => (product.id === payload.id ? payload : product))
+        );
+        //DELETE returns no body: the id is the argument we called deleteProduct(id) with
+        builder.addMatcher(appApi.endpoints.deleteProduct.matchFulfilled, (state, action) =>
+            state.filter((product) => product.id !== action.meta.arg.originalArgs)
+        );
     },
 });
 

@@ -20,9 +20,8 @@ function EditProductPage() {
     //using axios to get that product document/object from the backend
     useEffect(() => {
         axios
-            .get("/products/" + id)
-            .then(({ data }) => {
-                const product = data.product;
+            .get(`/api/products/${id}`)
+            .then(({ data: product }) => {
                 setName(product.name);
                 setDescription(product.description);
                 setCategory(product.category);
@@ -33,12 +32,12 @@ function EditProductPage() {
     }, [id]);
 
     function handleRemoveImg(imgObj) {
-        setImgToRemove(imgObj.public_id);
+        setImgToRemove(imgObj.publicId);
         axios
-            .delete(`/images/${imgObj.public_id}/`)
+            .delete(`/api/images/${imgObj.publicId}`) // backend endpoint arrives on Day 10
             .then((res) => {
                 setImgToRemove(null);
-                setImages((prev) => prev.filter((img) => img.public_id !== imgObj.public_id));
+                setImages((prev) => prev.filter((img) => img.publicId !== imgObj.publicId));
             })
             .catch((e) => console.log(e));
     }
@@ -48,8 +47,8 @@ function EditProductPage() {
         if (!name || !description || !price || !category || !images.length) {
             return alert("Please fill out all the fields");
         }
-        updateProduct({ id, name, description, price, category, images }).then(({ data }) => {
-            if (data.length > 0) {
+        updateProduct({ id, name, description, price, category, pictures: images }).then(({ data }) => {
+            if (data) {
                 setTimeout(() => {
                     navigate("/");
                 }, 1500);
@@ -65,7 +64,7 @@ function EditProductPage() {
             },
             (error, result) => {
                 if (!error && result.event === "success") {
-                    setImages((prev) => [...prev, { url: result.info.url, public_id: result.info.public_id }]);
+                    setImages((prev) => [...prev, { url: result.info.secure_url, publicId: result.info.public_id }]);
                 }
             }
         );
@@ -79,7 +78,7 @@ function EditProductPage() {
                     <Form style={{ width: "100%" }} onSubmit={handleSubmit}>
                         <h1 className="mt-4">Edit product</h1>
                         {isSuccess && <Alert variant="success">Product updated</Alert>}
-                        {isError && <Alert variant="danger">{error.data}</Alert>}
+                        {isError && <Alert variant="danger">{error.data?.detail || "Something went wrong"}</Alert>}
                         <Form.Group className="mb-3">
                             <Form.Label>Product name</Form.Label>
                             <Form.Control type="text" placeholder="Enter product name" value={name} required onChange={(e) => setName(e.target.value)} />
@@ -116,7 +115,7 @@ function EditProductPage() {
                                 {images.map((image) => (
                                     <div className="image-preview">
                                         <img src={image.url} />
-                                        {imgToRemove != image.public_id && <i className="fa fa-times-circle" onClick={() => handleRemoveImg(image)}></i>}
+                                        {imgToRemove !== image.publicId && <i className="fa fa-times-circle" onClick={() => handleRemoveImg(image)}></i>}
                                     </div>
                                 ))}
                             </div>

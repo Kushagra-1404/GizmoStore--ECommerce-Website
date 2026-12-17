@@ -6,12 +6,16 @@ import java.util.List;
 
 /**
  * Spring Data writes the SQL for you from the method names.
- * JpaRepository already gives save, findById, findAll, deleteById, ...
+ * JpaRepository already gives save, findById, findAll, existsById, deleteById, ...
  */
 public interface ProductRepository extends JpaRepository<Product, Long> {
 
-    /** Newest first (the Node version sorted by _id descending). */
+    /** Newest first. SQL: ... ORDER BY id DESC */
     List<Product> findAllByOrderByIdDesc();
 
-    // Day 2: List<Product> findByCategoryOrderByIdDesc(String category);
+    /** SQL: ... WHERE category = ? ORDER BY id DESC */
+    List<Product> findByCategoryOrderByIdDesc(String category);
+
+    /** Up to 5 other products in the same category. SQL: ... WHERE category = ? AND id <> ? ORDER BY id DESC LIMIT 5 */
+    List<Product> findTop5ByCategoryAndIdNotOrderByIdDesc(String category, Long id);
 }

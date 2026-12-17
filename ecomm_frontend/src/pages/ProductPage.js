@@ -29,17 +29,38 @@ function ProductPage() {
   const user = useSelector((state) => state.user);
   const [product, setProduct] = useState(null);
   const [similar, setSimilar] = useState(null);
+  const [notFound, setNotFound] = useState(false);
   const [addToCart, { isSuccess }] = useAddToCartMutation();
 
   const handleDragStart = (e) => e.preventDefault();
   //fetching product by id from backend
   //using axios to send the get request
+  //two requests in parallel: the product and its similar products
   useEffect(() => {
-    axios.get(`/products/${id}`).then(({ data }) => {
-      setProduct(data.product);
-      setSimilar(data.similar);
-    });
+    setProduct(null);
+    setNotFound(false);
+    Promise.all([
+      axios.get(`/api/products/${id}`),
+      axios.get(`/api/products/${id}/similar`),
+    ])
+      .then(([productRes, similarRes]) => {
+        setProduct(productRes.data);
+        setSimilar(similarRes.data);
+      })
+      .catch((e) => {
+        //the backend answers 404 for an unknown id
+        if (e.response?.status === 404) setNotFound(true);
+        else console.log(e);
+      });
   }, [id]);
+
+  if (notFound) {
+    return (
+      <Container className="pt-4">
+        <h2>Product not found</h2>
+      </Container>
+    );
+  }
 
   //loading animation when product state is null
   if (!product) {
@@ -109,7 +130,7 @@ function ProductPage() {
                 size="lg"
                 onClick={() =>
                   addToCart({
-                    userId: user._id,
+                    userId: user.id,
                     productId: id,
                     price: product.price,
                     image: product.pictures[0].url,
@@ -122,7 +143,7 @@ function ProductPage() {
           )}
           {/* edit product option if user is admin */}
           {user && user.isAdmin && (
-            <LinkContainer to={`/product/${product._id}/edit`}>
+            <LinkContainer to={`/product/${product.id}/edit`}>
               <Button size="lg">Edit Product</Button>
             </LinkContainer>
           )}

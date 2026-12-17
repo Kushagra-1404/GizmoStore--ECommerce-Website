@@ -63,7 +63,7 @@ function CheckoutForm() {
         //the orders array inside user object
         //it will further update the user cart to initial state
         createOrder({
-          userId: user._id,
+          userId: user.id,
           cart: user.cart,
           address,
           country,

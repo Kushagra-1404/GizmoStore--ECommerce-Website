@@ -16,7 +16,7 @@ function OrdersPage() {
   useEffect(() => {
     setLoading(true);
     axios
-      .get(`/users/${user._id}/orders`)
+      .get(`/users/${user.id}/orders`)
       .then(({ data }) => {
         setLoading(false);
         setOrders(data);
@@ -36,10 +36,10 @@ function OrdersPage() {
   }
 
   //   to display details of each order
-  function TableRow({ _id,status, total,date}) {
+  function TableRow({ id, status, total, date }) {
     return (
         <tr>
-            <td>{_id}</td>
+            <td>{id}</td>
               <td>
                 <Badge
                   bg={`${status == "processing" ? "warning" : "success"}`}

@@ -17,7 +17,7 @@ function CartPage() {
   const userCartObj = user.cart;
   //way to show the cart objects
   //copying all products whose product id is stored in cart
-  let cart = products.filter((product) => userCartObj[product._id] != null);
+  let cart = products.filter((product) => userCartObj[product.id] != null);
   const [increaseCart] = useIncreaseCartProductMutation();
   const [decreaseCart] = useDecreaseCartProductMutation();
   const [removeFromCart, { isLoading }] = useRemoveFromCartMutation();
@@ -77,9 +77,9 @@ function CartPage() {
                             style={{ marginRight: 10, cursor: "pointer" }}
                             onClick={() =>
                               removeFromCart({
-                                productId: item._id,
+                                productId: item.id,
                                 price: item.price,
-                                userId: user._id,
+                                userId: user.id,
                               })
                             }
                           ></i>
@@ -101,28 +101,28 @@ function CartPage() {
                             className="fa fa-minus-circle"
                             onClick={() =>
                               handleDecrease({
-                                productId: item._id,
+                                productId: item.id,
                                 price: item.price,
-                                userId: user._id,
+                                userId: user.id,
                               })
                             }
                           ></i>
                           {/* product quantity  in cart*/}
-                          <span>{user.cart[item._id]}</span>
+                          <span>{user.cart[item.id]}</span>
                           {/* icon to increase quantity */}
                           <i
                             className="fa fa-plus-circle"
                             onClick={() =>
                               increaseCart({
-                                productId: item._id,
+                                productId: item.id,
                                 price: item.price,
-                                userId: user._id,
+                                userId: user.id,
                               })
                             }
                           ></i>
                         </span>
                       </td>
-                      <td>${item.price * user.cart[item._id]}</td>
+                      <td>${item.price * user.cart[item.id]}</td>
                     </tr>
                   ))}
                 </tbody>

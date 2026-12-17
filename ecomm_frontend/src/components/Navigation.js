@@ -40,7 +40,7 @@ function Navigation() {
     //marking all the notifications as read
     dispatch(resetNotifications());
     if (unreadNotifications > 0)
-      axios.post(`/users/${user._id}/updateNotifications`);
+      axios.post(`/users/${user.id}/updateNotifications`);
   }
 
   return (

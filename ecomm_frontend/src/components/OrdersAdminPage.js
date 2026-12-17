@@ -27,12 +27,12 @@ function OrdersAdminPage() {
 
   //filtering those products which exists in that particular order
   function showOrder(productsObj) {
-    let productsToShow = products.filter((product) => productsObj[product._id]);
+    let productsToShow = products.filter((product) => productsObj[product.id]);
     productsToShow = productsToShow.map((product) => {
       const productCopy = { ...product };
-      //since productsObj[product._id] store the count of that product 
+      //since productsObj[product.id] store the count of that product 
       //in that order
-      productCopy.count = productsObj[product._id];
+      productCopy.count = productsObj[product.id];
       delete productCopy.description;
       return productCopy;
     });
@@ -64,10 +64,10 @@ function OrdersAdminPage() {
   }
 
 //   to display details of each order
-  function TableRow({ _id, count, owner, total, status, products, address }) {
+  function TableRow({ id, count, owner, total, status, products, address }) {
     return (
         <tr>
-            <td>{_id}</td>
+            <td>{id}</td>
             {/* ? is used to access reference object(owner i.e user) using its id stored in order object */}
             <td>{owner?.name}</td>
             {/* total count of products in that order*/}
@@ -78,7 +78,7 @@ function OrdersAdminPage() {
             <td>
                 {/* conditional rendering of button depending on order status */}
                 {status === "processing" ? (
-                    <Button size="sm" onClick={() => markShipped(_id, owner?._id)}>
+                    <Button size="sm" onClick={() => markShipped(id, owner?.id)}>
                         Mark as shipped
                     </Button>
                 ) : (

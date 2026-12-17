@@ -19,7 +19,7 @@ Microservices, Docker, Kafka and AWS come later. This design is built so that st
 | **`application.properties`** | Same thing as `application.yml`; use whichever you like, but only one of them. |
 | **Secrets only through environment variables** (`${DB_PASSWORD:default}`) | Never commit secrets. This is also how Docker and AWS will supply them later. |
 | **DTOs, never entities, in responses** | You control the JSON, the password never leaks, and you avoid lazy-loading and recursion errors. |
-| **`id` instead of `_id`; camelCase JSON** | `_id` is a MongoDB leftover. The frontend gets renamed on Day 2. |
+| **`id` instead of `_id`; camelCase JSON** | `_id` is a MongoDB leftover. ✅ Frontend renamed on Day 2. |
 | **The server computes all prices and totals; the user comes from the JWT** | The current app trusts prices, carts and user ids sent by the browser. That's a security hole. |
 | **STOMP over WebSocket** instead of socket.io | Spring supports it natively. socket.io would need a third-party server. |
 | **Spring Boot 4.2 / Java 21** | The current release. Most tutorials are still on Boot 3; see section 8 for the differences. |
@@ -46,10 +46,11 @@ Microservices, Docker, Kafka and AWS come later. This design is built so that st
 | Hard-coded API URL in 3 files | ✅ **Done on Day 1**: `REACT_APP_API_URL` in `ecomm_frontend/.env` |
 | `ws://localhost:8080` hard-coded in `App.js` | Day 11: build it from `REACT_APP_API_URL` |
 | Non-RESTful URLs (`/products/add-to-cart`, `/users/:id/updateNotifications`, `/create-payment`) | Use the new API (section 2) |
-| Product create/update/delete return the **whole list** | Return the single product (201/200) or 204, and update `productSlice` item by item |
+| Product create/update/delete return the **whole list** | ✅ **Day 2**: single product (201/200) or 204; `productSlice` updates one item |
 | Cart page and admin order modal **rebuild items by filtering all products in Redux** | The cart and order APIs return items with name, price and image |
-| Errors are plain strings (`error.data`) | Return `ProblemDetail` JSON; the frontend shows `error.data.detail` |
+| Errors are plain strings (`error.data`) | Return `ProblemDetail` JSON; the frontend shows `error.data.detail` (✅ product forms on Day 2; Login/Signup on Day 3) |
 | Stripe publishable key and Cloudinary name are hard-coded | Move them to `.env` (they're public, but they're config) |
+| `public/index.html` hard-coded an old build's `main.*.js`/`main.*.css` | ✅ **Fixed on Day 2** (CRA injects the right files on every build) |
 
 ### Later
 
@@ -80,12 +81,12 @@ Microservices, Docker, Kafka and AWS come later. This design is built so that st
 
 | Method | Endpoint | Who | Returns |
 |---|---|---|---|
-| GET | `/api/products?category=phones` | public | list, newest first (no param means all) ✅ *list done* |
-| GET | `/api/products/{id}` | public | product |
-| GET | `/api/products/{id}/similar` | public | up to 5 from the same category |
-| POST | `/api/products` | admin | `201` product |
-| PUT | `/api/products/{id}` | admin | product |
-| DELETE | `/api/products/{id}` | admin | 204 |
+| GET | `/api/products?category=phones` | public | list, newest first (no param means all) ✅ |
+| GET | `/api/products/{id}` | public | product ✅ |
+| GET | `/api/products/{id}/similar` | public | up to 5 from the same category ✅ |
+| POST | `/api/products` | admin | `201` product ✅ *(admin check on Day 9)* |
+| PUT | `/api/products/{id}` | admin | product ✅ *(admin check on Day 9)* |
+| DELETE | `/api/products/{id}` | admin | 204 ✅ *(admin check on Day 9)* |
 | DELETE | `/api/images/{publicId}` | admin | 204 (Cloudinary) |
 
 **Cart**
@@ -214,9 +215,9 @@ Each day has backend work, any frontend change, and what to learn.
     - Read every class and its comments.
     - Learn: `@Entity`, `@Id`, `JpaRepository`, dependency injection, `@Transactional`.
 
-- [ ] **Day 2: Products, done properly**
+- [x] **Day 2: Products, done properly** *(done, see "What Day 2 added" below)*
   - `GET /{id}`, `GET /{id}/similar`, `?category=`, `POST`, `PUT /{id}`, `DELETE /{id}`.
-  - Request DTO with `@Valid` (`@NotBlank`, `@Positive`, `@NotEmpty` pictures).
+  - Request DTO with `@Valid` (`@NotBlank`, `@DecimalMin`, `@Digits`, `@NotEmpty` pictures).
   - `GlobalExceptionHandler` (`@RestControllerAdvice`) returning `ProblemDetail`, and a `NotFoundException` → 404.
   - Frontend:
     - Rename `_id` → `id`. Search and review each hit; don't touch `user_id`/`product_id` variables blindly.
@@ -226,6 +227,17 @@ Each day has backend work, any frontend change, and what to learn.
     - Make `productSlice` add, replace or remove one item.
     - `ProductPage` calls `/similar`.
   - Learn: HTTP status codes (200/201/204/400/404), why DTOs.
+  - **What Day 2 added** (read these files in this order):
+    1. `product/dto/ProductRequest.java`: validation annotations on the request body.
+    2. `product/ProductRepository.java`: queries derived from method names.
+    3. `product/ProductService.java`: `@Transactional`, dirty checking in `update` (no `save()` call), why the image list is cleared and refilled.
+    4. `product/ProductController.java`: status codes, `201` + `Location` header, `204`.
+    5. `common/GlobalExceptionHandler.java` + `NotFoundException.java`: every error is the same JSON shape.
+    6. `application.properties`: `default_batch_fetch_size` fixes N+1 (listing products runs 2 queries, not 1 + one per product).
+    7. `ProductControllerTest.java`: MockMvc tests for every endpoint and error case.
+  - Frontend extras: `ProductPage` shows "Product not found" on a 404; uploads store Cloudinary's `https` URL; the stale bundle lines in `public/index.html` are gone; `.env` now points at `http://localhost:8080`.
+  - Still on the old Node routes until their day: login/signup (Day 3), cart (Day 4), orders (Day 5), image delete (Day 10), notifications (Day 11). Those screens won't work against the Spring backend yet.
+  - **Your Day 2 tasks:** pull the branch, run the backend and the frontend, and create a product from Postman (`POST http://localhost:8080/api/products`, body in `ProductControllerTest`). Try invalid bodies and look at the 400 errors. Read the SQL in the console when you open the home page.
 
 - [ ] **Day 3: Users, signup and login (no JWT yet)**
   - `AuthController` + `AuthService`: signup (normalize email, 409 on duplicate, BCrypt) and login (generic 401). Both return a `UserResponse` record (no password).

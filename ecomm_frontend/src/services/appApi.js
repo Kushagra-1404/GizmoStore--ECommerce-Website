@@ -25,30 +25,30 @@ export const appApi = createApi({
                 body: user,
             }),
         }),
-        // creating product
+        // creating product -> 201 with the created product
+        // body: { name, description, price, category, pictures: [{ url, publicId }] }
         createProduct: builder.mutation({
             query: (product) => ({
-                url: "/products",
+                url: "/api/products",
                 body: product,
                 method: "POST",
             }),
         }),
 
+        // deleting product -> 204 (no body); productSlice removes it by id
         deleteProduct: builder.mutation({
-            query: ({ product_id, user_id }) => ({
-                url: `/products/${product_id}`,
-                body: {
-                    user_id,
-                },
+            query: (id) => ({
+                url: `/api/products/${id}`,
                 method: "DELETE",
             }),
         }),
 
+        // updating product (PUT replaces every field) -> the updated product
         updateProduct: builder.mutation({
-            query: (product) => ({
-                url: `/products/${product.id}`,
+            query: ({ id, ...product }) => ({
+                url: `/api/products/${id}`,
                 body: product,
-                method: "PATCH",
+                method: "PUT",
             }),
         }),
 
