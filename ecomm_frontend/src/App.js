@@ -15,35 +15,46 @@ import OrdersPage from "./pages/OrdersPage";
 import AdminDashboard from "./pages/AdminDashboard";
 import EditProductPage from "./pages/EditProductPage";
 import { useEffect } from "react";
-import { io } from "socket.io-client";
+import { Client } from "@stomp/stompjs";
 import { addNotification } from "./features/userSlice";
+import OAuth2RedirectPage from "./pages/OAuth2RedirectPage";
 
 function App() {
   //will use for conditional rendering
   const user = useSelector((state) => state.user);
   const dispatch = useDispatch();
 
-  //for showing notifications
-  useEffect(() => {
-    //connecting to our backend
-    const socket = io("ws://localhost:8080");
-    //listening to a event - 'notification'
-    //msgObj will be storing the notification object received from backend (related to order shipped marked by admin)
-    socket.off("notification").on("notification", (msgObj, user_id) => {
-      // if the notification is for that specific user 
-      if (user_id === user.id) {
-        dispatch(addNotification(msgObj));
-      }
-    });
+  const token = user?.token;
+  const isAdmin = user?.isAdmin;
 
-    //listening to a event - 'new-order'
-    //msgObj will be storing the notification object received from backend (related to placement of order by any user)
-    socket.off("new-order").on("new-order", (msgObj) => {
-      if (user.isAdmin) {
-        dispatch(addNotification(msgObj));
-      }
+  //real-time notifications over WebSocket (STOMP), only while logged in with a JWT.
+  //The server sends only this user's notifications, so no filtering is needed here.
+  useEffect(() => {
+    if (!token) return;
+    const client = new Client({
+      //http://localhost:8080 -> ws://localhost:8080/ws
+      brokerURL: process.env.REACT_APP_API_URL.replace(/^http/, "ws") + "/ws",
+      connectHeaders: { Authorization: `Bearer ${token}` },
+      reconnectDelay: 5000,
     });
-  }, []);
+    client.onConnect = () => {
+      //"your order was shipped", for this user only
+      client.subscribe("/user/queue/notifications", (message) =>
+        dispatch(addNotification(JSON.parse(message.body)))
+      );
+      //"new order", for admins
+      if (isAdmin) {
+        client.subscribe("/topic/admin/orders", (message) =>
+          dispatch(addNotification(JSON.parse(message.body)))
+        );
+      }
+    };
+    client.activate();
+    //disconnect on logout, or before reconnecting with a new token
+    return () => {
+      client.deactivate();
+    };
+  }, [token, isAdmin, dispatch]);
 
   return (
     <div className="App">
@@ -74,6 +85,8 @@ function App() {
               <Route path="/product/:id/edit" element={<EditProductPage />} />
             </>
           )}
+          {/* the backend sends the browser here after Google login */}
+          <Route path="/oauth2/redirect" element={<OAuth2RedirectPage />} />
           <Route path="/product/:id" element={<ProductPage />} />
           <Route path="/category/:category" element={<CategoryPage />} />
           {/* if any other route redirect to homepage */}

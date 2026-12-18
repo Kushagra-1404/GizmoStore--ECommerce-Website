@@ -21,10 +21,14 @@ const reducer = combineReducers({
     [appApi.reducerPath]: appApi.reducer,
 });
 
+//"blacklist" (lowercase l): the old "blackList" spelling was silently ignored,
+//so the API cache and products were saved to localStorage too.
+//The key changed from "root" so data saved by the old Node backend version
+//(with _id fields) is ignored instead of breaking the new pages.
 const persistConfig = {
-    key: "root",
+    key: "gizmostore",
     storage,
-    blackList: [appApi.reducerPath, "products"],
+    blacklist: [appApi.reducerPath, "products"],
 };
 
 // persist our store

@@ -12,7 +12,7 @@ function ClientsAdminPage() {
   useEffect(() => {
     setLoading(true);
     axios
-      .get("/users")
+      .get("/api/users")
       .then(({ data }) => {
         setLoading(false);
         setUsers(data);
@@ -24,7 +24,7 @@ function ClientsAdminPage() {
   }, []);
 
   if (loading) return <Loading />;
-  if (users?.length == 0)
+  if (users?.length === 0)
     return <h2 className="py-2 text-center">No users yet</h2>;
   return (
     <Table responsive striped bordered hover>
@@ -33,14 +33,17 @@ function ClientsAdminPage() {
           <th>Client Id</th>
           <th>Client Name</th>
           <th>Email</th>
+          <th>Orders</th>
         </tr>
       </thead>
       <tbody>
+        {/* each user: { id, name, email, orderCount } */}
         {users.map((user) => (
-          <tr>
+          <tr key={user.id}>
             <td>{user.id}</td>
             <td>{user.name}</td>
             <td>{user.email}</td>
+            <td>{user.orderCount}</td>
           </tr>
         ))}
       </tbody>

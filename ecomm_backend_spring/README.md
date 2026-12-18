@@ -138,6 +138,7 @@ In `ecomm_frontend/` (opens `localhost:3001`):
 npm install && npm start
 ```
 
-Since Day 2 these work against this backend: home page, categories, product pages, and
-the admin product list, edit and delete. Login, cart, orders and notifications still use
-the old Node routes until Days 3, 4, 5 and 11.
+The frontend is finished and already calls every endpoint of the plan. Product pages and
+the admin product screens work now; the other screens start working as you build their
+endpoints. [`../FRONTEND_CHANGES.md`](../FRONTEND_CHANGES.md) lists which screen needs which
+endpoint, and the exact JSON each one must return.

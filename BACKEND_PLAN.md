@@ -5,6 +5,11 @@ Spring Boot backend (`ecomm_backend_spring/`) using Spring Security, JWT, OAuth2
 JPA/Hibernate and PostgreSQL. Keep the React frontend (`ecomm_frontend/`) and fix it
 where it doesn't follow standard practice.
 
+> **The frontend is finished.** All its changes are done and listed in
+> [`FRONTEND_CHANGES.md`](FRONTEND_CHANGES.md), together with the exact JSON every endpoint
+> must return (section 2 there). This plan is now **backend only**: each screen starts working
+> on the day your backend provides its endpoints.
+
 Microservices, Docker, Kafka and AWS come later. This design is built so that step is easy.
 
 ---
@@ -32,24 +37,25 @@ Microservices, Docker, Kafka and AWS come later. This design is built so that st
 
 | Problem (where) | Why it's a problem | Fix |
 |---|---|---|
-| The client sends **prices and the cart** (`{userId, productId, price}`, `createOrder({cart: user.cart})`) | Anyone can use the browser devtools to buy a $999 phone for $1. | The server looks up prices. The client sends only `productId` and `quantity`. |
-| The client sends **`userId`** in bodies and URLs; `DELETE /products` checks admin rights from the body | Anyone can act as any user, or as an admin. | Use a JWT. The server takes the user from the token. |
-| **The order is created by the browser, after payment** (`CheckoutForm.js`) | If the tab closes after paying, the customer has paid but has no order. A user could also create orders without paying. | The server creates a PENDING order and the PaymentIntent, then verifies the payment with Stripe and marks the order PAID. |
+| The client sends **prices and the cart** (`{userId, productId, price}`, `createOrder({cart: user.cart})`) | Anyone can use the browser devtools to buy a $999 phone for $1. | The server looks up prices. The client sends only `productId` and `quantity`. *(frontend ✅ done)* |
+| The client sends **`userId`** in bodies and URLs; `DELETE /products` checks admin rights from the body | Anyone can act as any user, or as an admin. | Use a JWT. The server takes the user from the token. *(frontend ✅ done)* |
+| **The order is created by the browser, after payment** (`CheckoutForm.js`) | If the tab closes after paying, the customer has paid but has no order. A user could also create orders without paying. | The server creates a PENDING order and the PaymentIntent, then verifies the payment with Stripe and marks the order PAID. *(frontend ✅ done)* |
 | **Stripe amount unit** (`amount: user.cart.total`) | Stripe uses cents, so a $999 cart is charged $9.99 (unless prices were entered in cents). | The server computes `total × 100`. |
-| **Socket effect has a stale `user`** (`App.js`, `useEffect(..., [])`) | It crashes on `user._id` after a later login, or misses notifications. | Rewrite it with STOMP, depending on `[user?.token]`. |
-| **Admin endpoints are open** (`GET /orders`, `GET /users`, mark-shipped, product writes, image delete) | Hiding pages in React protects nothing; anyone can call these with Postman. | Add Spring Security role rules. |
+| **Socket effect has a stale `user`** (`App.js`, `useEffect(..., [])`) | It crashes on `user._id` after a later login, or misses notifications. | ✅ **Done**: rewritten with STOMP, depending on the token. |
+| **Admin endpoints are open** (`GET /orders`, `GET /users`, mark-shipped, product writes, image delete) | Hiding pages in React protects nothing; anyone can call these with Postman. | Add Spring Security role rules (Day 9). |
+| **A Stripe secret key** was in a comment in `CheckoutForm.js` | Anyone with repo access can use your Stripe account. | ✅ Removed. **Roll the key** in the Stripe dashboard (it's still in git history). |
 
 ### Should fix (cheap, standard)
 
 | Problem | Fix |
 |---|---|
 | Hard-coded API URL in 3 files | ✅ **Done on Day 1**: `REACT_APP_API_URL` in `ecomm_frontend/.env` |
-| `ws://localhost:8080` hard-coded in `App.js` | Day 11: build it from `REACT_APP_API_URL` |
-| Non-RESTful URLs (`/products/add-to-cart`, `/users/:id/updateNotifications`, `/create-payment`) | Use the new API (section 2) |
+| `ws://localhost:8080` hard-coded in `App.js` | ✅ **Done**: built from `REACT_APP_API_URL` |
+| Non-RESTful URLs (`/products/add-to-cart`, `/users/:id/updateNotifications`, `/create-payment`) | ✅ **Done**: the frontend uses the new API (section 2) |
 | Product create/update/delete return the **whole list** | ✅ **Day 2**: single product (201/200) or 204; `productSlice` updates one item |
-| Cart page and admin order modal **rebuild items by filtering all products in Redux** | The cart and order APIs return items with name, price and image |
-| Errors are plain strings (`error.data`) | Return `ProblemDetail` JSON; the frontend shows `error.data.detail` (✅ product forms on Day 2; Login/Signup on Day 3) |
-| Stripe publishable key and Cloudinary name are hard-coded | Move them to `.env` (they're public, but they're config) |
+| Cart page and admin order modal **rebuild items by filtering all products in Redux** | ✅ **Done** in the frontend; your cart and order JSON must include items with name, price and image |
+| Errors are plain strings (`error.data`) | ✅ **Done**: every page shows `error.data.detail` from your `ProblemDetail` JSON |
+| Stripe publishable key and Cloudinary name are hard-coded | ✅ **Done**: in `ecomm_frontend/.env` |
 | `public/index.html` hard-coded an old build's `main.*.js`/`main.*.css` | ✅ **Fixed on Day 2** (CRA injects the right files on every build) |
 
 ### Later
@@ -87,7 +93,10 @@ Microservices, Docker, Kafka and AWS come later. This design is built so that st
 | POST | `/api/products` | admin | `201` product ✅ *(admin check on Day 9)* |
 | PUT | `/api/products/{id}` | admin | product ✅ *(admin check on Day 9)* |
 | DELETE | `/api/products/{id}` | admin | 204 ✅ *(admin check on Day 9)* |
-| DELETE | `/api/images/{publicId}` | admin | 204 (Cloudinary) |
+| DELETE | `/api/images?publicId=abc123` | admin | 204 (Cloudinary). A query parameter, because Cloudinary ids can contain `/` |
+
+The exact JSON for every response (User, Cart, Order, ...) is in
+[`FRONTEND_CHANGES.md` section 2](FRONTEND_CHANGES.md#2-api-contract-the-frontend-expects).
 
 **Cart**
 
@@ -197,7 +206,7 @@ Map `BadCredentialsException` to 401 in `GlobalExceptionHandler`. Signup saves
 
 ## 5. Two-week plan
 
-Each day has backend work, any frontend change, and what to learn.
+Each day has backend work and what to learn. The frontend is already done: the "Frontend" lines say which JSON your endpoints must return so the existing screens work (details in `FRONTEND_CHANGES.md`).
 
 ### Week 1: core monolith (no login protection yet)
 
@@ -236,18 +245,18 @@ Each day has backend work, any frontend change, and what to learn.
     6. `application.properties`: `default_batch_fetch_size` fixes N+1 (listing products runs 2 queries, not 1 + one per product).
     7. `ProductControllerTest.java`: MockMvc tests for every endpoint and error case.
   - Frontend extras: `ProductPage` shows "Product not found" on a 404; uploads store Cloudinary's `https` URL; the stale bundle lines in `public/index.html` are gone; `.env` now points at `http://localhost:8080`.
-  - Still on the old Node routes until their day: login/signup (Day 3), cart (Day 4), orders (Day 5), image delete (Day 10), notifications (Day 11). Those screens won't work against the Spring backend yet.
+  - The other screens already call the new API (see `FRONTEND_CHANGES.md`) and start working as you finish login/signup (Day 3), cart (Day 4), orders (Day 5), payments and image delete (Day 10), live notifications (Day 11) and Google login (Day 12).
   - **Your Day 2 tasks:** pull the branch, run the backend and the frontend, and create a product from Postman (`POST http://localhost:8080/api/products`, body in `ProductControllerTest`). Try invalid bodies and look at the 400 errors. Read the SQL in the console when you open the home page.
 
 - [ ] **Day 3: Users, signup and login (no JWT yet)**
   - `AuthController` + `AuthService`: signup (normalize email, 409 on duplicate, BCrypt) and login (generic 401). Both return a `UserResponse` record (no password).
-  - Frontend: `Login`/`Signup` show `error.data.detail`; add "Confirm password" to `Signup`.
+  - Frontend ✅ done. Return the **Auth response** `{ token: null, user }` (token stays `null` until Day 8). `user` is the **User** JSON with `isAdmin`, `cart` (empty for now: `{ items: [], count: 0, total: 0 }`) and `notifications` (`[]` for now). Signup answers `201`, duplicate email `409`, wrong login `401`, all with a `detail`.
   - Learn: password hashing, unique constraints.
 
 - [ ] **Day 4: Cart**
   - `CartItem` (`@ManyToOne` user and product, unique `(user, product)`), the 4 cart endpoints, `@Transactional`, server-side prices.
-  - Until Day 8, read the user from a temporary `X-User-Id` header.
-  - Frontend: new cart endpoints in `appApi.js`; `CartPage` renders `cart.items`.
+  - Until Day 8, read the user from a temporary `X-User-Id` header. The frontend already sends it. **Add `"X-User-Id"` to the allowed headers in `CorsConfig`**, or the browser blocks the request.
+  - Frontend ✅ done. Every cart endpoint returns the **Cart** JSON (`items` with `productId, name, price, image, quantity, subtotal`, plus `count` and `total`). Login/signup should now include the user's real cart.
   - Learn: relationships, `FetchType.LAZY`, transactions.
 
 - [ ] **Day 5: Orders and notifications (no payment yet)**
@@ -255,7 +264,7 @@ Each day has backend work, any frontend change, and what to learn.
   - `POST /api/orders` copies the cart (via `CartService`).
   - `GET /api/orders/me`, admin `GET /api/orders`, `PATCH /api/orders/{id}/status`.
   - The `Notification` entity, plus `GET /api/users` for admin.
-  - Frontend: `OrdersPage`, `OrdersAdminPage` (the modal uses `order.items`), `ClientsAdminPage`.
+  - Frontend ✅ done. Orders use the **Order** JSON (with `owner` and `items`). `POST /api/orders` returns `201 { orderId, clientSecret: null }`. `GET /api/users` returns `{ id, name, email, orderCount }`. Include saved notifications in the User JSON (`{ id, message, read, createdAt }`).
   - Learn: the N+1 problem, `JOIN FETCH` and `@EntityGraph`.
 
 - [ ] **Days 6–7: Buffer and review**
@@ -270,55 +279,38 @@ Each day has backend work, any frontend change, and what to learn.
   - `JwtService` (jjwt), `JwtAuthFilter extends OncePerRequestFilter`, `UserDetailsServiceImpl`, `AppUserPrincipal`, `AuthenticationManager` (section 4).
   - Signup and login return `{token, user}`; add `GET /api/users/me`.
   - Remove `X-User-Id`; use `@AuthenticationPrincipal`.
-  - Frontend:
-    - `prepareHeaders` in `appApi.js`, a request interceptor in `axios.js`, and the header in `CheckoutForm.js`.
-    - Log out on 401.
-    - Store `token` in `userSlice`.
+  - Add `PATCH /api/users/me/notifications/read` (204).
+  - Frontend ✅ done: it sends `Authorization: Bearer <token>` as soon as login returns a token, stops sending `X-User-Id`, and logs out on any 401 (except from `/api/auth/*`).
   - Learn: the security filter chain, what is inside a JWT.
 
 - [ ] **Day 9: Authorization**
   - URL rules: public `GET /api/products/**` and `/api/auth/**`; ADMIN for product writes, images, `GET /api/users`, `GET /api/orders` and order status; authenticated for everything else.
   - `@EnableMethodSecurity` / `@PreAuthorize`, and JSON 401/403 responses.
-  - MockMvc tests: a user can't delete a product, a guest can't list orders.
+  - *(Optional)* MockMvc tests: a user can't delete a product, a guest can't list orders.
   - Learn: authentication vs. authorization, `ROLE_` prefix.
 
 - [ ] **Day 10: Stripe (server-driven)**
   - `POST /api/orders` creates a PENDING order and a PaymentIntent (`amount = total × 100`).
   - `POST /api/orders/{id}/confirm` retrieves the PaymentIntent; if it `succeeded`, mark the order PAID, clear the cart and notify.
-  - Cloudinary delete (admin).
-  - Frontend `CheckoutForm`: create order → `confirmCardPayment` → confirm → `/orders`.
+  - Cloudinary delete (admin): `DELETE /api/images?publicId=...` (`@RequestParam`).
+  - Frontend ✅ done: create order → if `clientSecret` is set, `stripe.confirmCardPayment` → `POST /api/orders/{id}/confirm` → orders page. Confirm returns the **Order** JSON.
   - Stretch: Stripe webhooks with the Stripe CLI.
 
 - [ ] **Day 11: Real-time notifications (STOMP)**
   - `WebSocketConfig` (`/ws`), a `ChannelInterceptor` that checks the JWT on CONNECT.
   - `NotificationService` saves, then sends (`/topic/admin/orders`, `convertAndSendToUser(..., "/queue/notifications")`).
-  - Frontend: replace socket.io with `@stomp/stompjs` in `App.js`:
-    ```js
-    useEffect(() => {
-      if (!user?.token) return;
-      const client = new Client({
-        brokerURL: process.env.REACT_APP_API_URL.replace(/^http/, "ws") + "/ws",
-        connectHeaders: { Authorization: `Bearer ${user.token}` },
-      });
-      client.onConnect = () => {
-        client.subscribe("/user/queue/notifications", (m) => dispatch(addNotification(JSON.parse(m.body))));
-        if (user.isAdmin) client.subscribe("/topic/admin/orders", (m) => dispatch(addNotification(JSON.parse(m.body))));
-      };
-      client.activate();
-      return () => client.deactivate();
-    }, [user?.token]);
-    ```
+  - Use a plain WebSocket endpoint: `registry.addEndpoint("/ws").setAllowedOrigins(frontendUrl)`, **no** `.withSockJS()`.
+  - Frontend ✅ done (`App.js`, `@stomp/stompjs`): it sends `Authorization: Bearer <token>` in the CONNECT headers and subscribes to `/user/queue/notifications` (plus `/topic/admin/orders` for admins). The message body is the notification JSON `{ id, message, read, createdAt }`.
 
 - [ ] **Day 12: Google login (OAuth2)**
   - Google Cloud Console credentials, `spring.security.oauth2.client.registration.google.*` (from env vars), `oauth2Login()`.
   - `OAuth2SuccessHandler`: find by `google_id` → else link by verified email → else create; issue the JWT; redirect to `{frontend-url}/oauth2/redirect?token=...`.
-  - Frontend: "Continue with Google" under the email form, and an `/oauth2/redirect` page that stores the token and loads `/api/users/me`.
+  - Frontend ✅ done: the button links to `/oauth2/authorization/google`; the `/oauth2/redirect` page reads `?token=` (then calls `/api/users/me`) or `?error=<message>` (shows it). On failure, redirect to `{frontend-url}/oauth2/redirect?error=...`.
   - Learn: the authorization-code flow; OAuth2 login vs. your own JWT.
 
 - [ ] **Day 13: Hardening**
   - Flyway (`spring-boot-starter-flyway`): write `V1__init.sql` from the current schema, set `ddl-auto=validate`, recreate the database.
-  - Tests: `@DataJpaTest` for a repository; a service test for "the order total comes from database prices".
-  - Move the Stripe publishable key and Cloudinary name to the frontend `.env`.
+  - *(Optional)* Tests: `@DataJpaTest` for a repository; a service test for "the order total comes from database prices".
   - Optional: forgot/reset password (`spring-boot-starter-mail`, Mailtrap; store only the token hash, 15-minute expiry).
 
 - [ ] **Day 14: Buffer, README and demo**
@@ -345,8 +337,9 @@ signed Cloudinary uploads. Then: Docker → deploy → split out a service → K
 | `CLOUDINARY_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | image delete | Day 10 |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | OAuth2 | Day 12 |
 
-Frontend (`ecomm_frontend/.env`, public values only): `REACT_APP_API_URL` ✅, and later
-`REACT_APP_STRIPE_PUBLISHABLE_KEY` and `REACT_APP_CLOUDINARY_NAME`.
+Frontend (`ecomm_frontend/.env`, public values only, ✅ all set): `REACT_APP_API_URL`,
+`REACT_APP_STRIPE_PUBLISHABLE_KEY`, `REACT_APP_CLOUDINARY_CLOUD_NAME`, `REACT_APP_CLOUDINARY_UPLOAD_PRESET`.
+The Cloudinary account must be the same one as the backend's `CLOUDINARY_*` variables.
 
 ---
 

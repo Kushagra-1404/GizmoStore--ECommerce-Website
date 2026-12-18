@@ -3,44 +3,38 @@ import { loadStripe } from "@stripe/stripe-js";
 import React from "react";
 import { useSelector } from "react-redux";
 import { Alert, Col, Container, Row, Table } from "react-bootstrap";
-import { useIncreaseCartProductMutation, useDecreaseCartProductMutation, useRemoveFromCartMutation } from "../services/appApi";
+import { useUpdateCartItemMutation, useRemoveFromCartMutation } from "../services/appApi";
 import CheckoutForm from "../components/CheckoutForm";
 
 import "./CartPage.css";
 
-//passing publishable key (under developers->API keys)
-const stripePromise = loadStripe("pk_test_51PkXTqP4CeCitR8u8X5WSgWjKFGjnJkOJ7y8zDF4U7gXhzaTdR5prcJtJPZJy5YWN28JvEOZkWv4pyJTkdj6rikO00nWyCRovW");
+//publishable key (Stripe dashboard -> Developers -> API keys), set in .env
+const stripePromise = loadStripe(process.env.REACT_APP_STRIPE_PUBLISHABLE_KEY);
 
 function CartPage() {
   const user = useSelector((state) => state.user);
-  const products = useSelector((state) => state.products);
-  const userCartObj = user.cart;
-  //way to show the cart objects
-  //copying all products whose product id is stored in cart
-  let cart = products.filter((product) => userCartObj[product.id] != null);
-  const [increaseCart] = useIncreaseCartProductMutation();
-  const [decreaseCart] = useDecreaseCartProductMutation();
-  const [removeFromCart, { isLoading }] = useRemoveFromCartMutation();
+  //the cart comes from the backend with everything needed to show it:
+  //{ items: [{ productId, name, price, image, quantity, subtotal }], count, total }
+  const items = user.cart?.items || [];
+  const [updateCartItem, { isLoading: isUpdating }] = useUpdateCartItemMutation();
+  const [removeFromCart, { isLoading: isRemoving }] = useRemoveFromCartMutation();
+  const isLoading = isUpdating || isRemoving;
 
-  function handleDecrease(product) {
-    const quantity = user.cart[product.productId];
-    // if (quantity <= 0) return alert("Can't proceed");
-    if(quantity==1){
-        removeFromCart({
-            productId: product.productId,
-            price: product.price,
-            userId: product.userId,
-          })
-    }
-    else
-    decreaseCart(product);
-   }
+  function handleIncrease(item) {
+    updateCartItem({ productId: item.productId, quantity: item.quantity + 1 });
+  }
+
+  function handleDecrease(item) {
+    if (item.quantity === 1) removeFromCart(item.productId);
+    else updateCartItem({ productId: item.productId, quantity: item.quantity - 1 });
+  }
+
   return (
     <Container style={{ minHeight: "95vh" }} className="cart-container">
       <Row>
         <Col>
           <h1 className="pt-2 h3">Shopping cart</h1>
-          {cart.length == 0 ? (
+          {items.length === 0 ? (
             <Alert variant="info">
               Shopping cart is empty. Add products to your cart
             </Alert>
@@ -50,7 +44,7 @@ function CartPage() {
             </Elements>
           )}
         </Col>
-        {cart.length > 0 && (
+        {items.length > 0 && (
           <Col md={5}>
             <>
               <Table responsive="sm" className="cart-table">
@@ -65,9 +59,9 @@ function CartPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {/* loop through cart products */}
-                  {cart.map((item) => (
-                    <tr>
+                  {/* loop through cart items */}
+                  {items.map((item) => (
+                    <tr key={item.productId}>
                       <td>&nbsp;</td>
                       {/* icon to remove product from cart */}
                       <td>
@@ -75,54 +69,38 @@ function CartPage() {
                           <i
                             className="fa fa-times"
                             style={{ marginRight: 10, cursor: "pointer" }}
-                            onClick={() =>
-                              removeFromCart({
-                                productId: item.id,
-                                price: item.price,
-                                userId: user.id,
-                              })
-                            }
+                            onClick={() => removeFromCart(item.productId)}
                           ></i>
-                        )} 
+                        )}
                         <img
-                          src={item.pictures[0].url}
+                          src={item.image}
+                          alt={item.name}
                           style={{
                             width: 100,
                             height: 100,
                             objectFit: "cover",
                           }}
                         />
+                        <div>{item.name}</div>
                       </td>
                       <td>${item.price}</td>
                       <td>
                         <span className="quantity-indicator">
-                            {/* icon to decrease quantity */}
+                          {/* icon to decrease quantity */}
                           <i
                             className="fa fa-minus-circle"
-                            onClick={() =>
-                              handleDecrease({
-                                productId: item.id,
-                                price: item.price,
-                                userId: user.id,
-                              })
-                            }
+                            onClick={() => !isLoading && handleDecrease(item)}
                           ></i>
-                          {/* product quantity  in cart*/}
-                          <span>{user.cart[item.id]}</span>
+                          {/* product quantity in cart */}
+                          <span>{item.quantity}</span>
                           {/* icon to increase quantity */}
                           <i
                             className="fa fa-plus-circle"
-                            onClick={() =>
-                              increaseCart({
-                                productId: item.id,
-                                price: item.price,
-                                userId: user.id,
-                              })
-                            }
+                            onClick={() => !isLoading && handleIncrease(item)}
                           ></i>
                         </span>
                       </td>
-                      <td>${item.price * user.cart[item.id]}</td>
+                      <td>${item.subtotal}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -132,7 +110,7 @@ function CartPage() {
               </div>
             </>
           </Col>
-        )} 
+        )}
       </Row>
     </Container>
   );

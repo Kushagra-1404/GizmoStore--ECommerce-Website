@@ -21,13 +21,9 @@ function Navigation() {
   function handleLogout() {
     dispatch(logout());
   }
-  //user? means if user is there
-  //acc-accumulator and count starting with 0
-  //will count how my unread notifications we have
-  const unreadNotifications = user?.notifications?.reduce((acc, current) => {
-    if (current.status == "unread") return acc + 1;
-    return acc;
-  }, 0); //to count starting with 0
+  //notification from the backend: { id, message, read, createdAt }
+  //counting the unread ones for the badge on the bell
+  const unreadNotifications = user?.notifications?.filter((notification) => !notification.read).length || 0;
 
   function handleToggleNotifications() {
     //will give us position as {x: ,y:,left:,top:,right:,bottom:} of dom_rect of bellicon
@@ -40,7 +36,7 @@ function Navigation() {
     //marking all the notifications as read
     dispatch(resetNotifications());
     if (unreadNotifications > 0)
-      axios.post(`/users/${user.id}/updateNotifications`);
+      axios.patch("/api/users/me/notifications/read");
   }
 
   return (
@@ -67,7 +63,7 @@ function Navigation() {
                 <Nav.Link>
                   <i className="fas fa-shopping-cart"></i>
                   {/* to show count of products in cart */}
-                  {user?.cart.count > 0 && (
+                  {user?.cart?.count > 0 && (
                     <span className="badge badge-warning" id="cartcount">
                       {user.cart.count}
                     </span>
@@ -138,16 +134,15 @@ function Navigation() {
         }}
       >
         {/* if there is a user */}
-        {user?.notifications.length > 0 ? (
-          user?.notifications.map((notification) => (
-            <p className={`notification-${notification.status}`}>
+        {user?.notifications?.length > 0 ? (
+          user.notifications.map((notification) => (
+            <p
+              key={notification.id}
+              className={`notification-${notification.read ? "read" : "unread"}`}
+            >
               {notification.message}
               <br />
-              <span>
-                {notification.time.split("T")[0] +
-                  " " +
-                  notification.time.split("T")[1]}
-              </span>
+              <span>{new Date(notification.createdAt).toLocaleString()}</span>
             </p>
           ))
         ) : (

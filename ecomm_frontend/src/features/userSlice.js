@@ -4,38 +4,55 @@ import { createSlice } from "@reduxjs/toolkit";
 //as well as our backend
 import appApi from "../services/appApi";
 
-
+// state.user is the user object from the backend plus the JWT:
+// { id, name, email, isAdmin, cart: { items, count, total }, notifications: [...], token }
 const initialState = null;
+
+const EMPTY_CART = { items: [], count: 0, total: 0 };
+
+// login/signup answer { token, user }: keep one flat object in the store
+const fromAuthResponse = ({ token, user }) => ({ ...user, token: token ?? null });
 
 export const userSlice = createSlice({
     name: "user",
     initialState,
     reducers: {
-        //will set user to initialState 
+        //will set user to initialState
         logout: () => initialState,
-        //will add notification in user state
+        //used after Google login: the user loaded from /api/users/me plus the token
+        setUser: (_, action) => action.payload,
+        //will add notification (received over WebSocket) at the top of the list
         addNotification: (state, action) => {
-            //unshift means pushing from the front of the array
+            if (!state) return;
             state.notifications.unshift(action.payload);
         },
         resetNotifications: (state) => {
-            state.notifications.forEach((obj) => {
-                obj.status = "read";
+            if (!state) return;
+            state.notifications.forEach((notification) => {
+                notification.read = true;
             });
         },
     },
     //it will match our app api and listen to events
     extraReducers: (builder) => {
-        //setting the new user as payload //assigning payload data to 'user' state
-        builder.addMatcher(appApi.endpoints.signup.matchFulfilled, (_, { payload }) => payload);
-        builder.addMatcher(appApi.endpoints.login.matchFulfilled, (_, { payload }) => payload);
-        builder.addMatcher(appApi.endpoints.addToCart.matchFulfilled, (_, { payload }) => payload);
-        builder.addMatcher(appApi.endpoints.removeFromCart.matchFulfilled, (_, { payload }) => payload);
-        builder.addMatcher(appApi.endpoints.increaseCartProduct.matchFulfilled, (_, { payload }) => payload);
-        builder.addMatcher(appApi.endpoints.decreaseCartProduct.matchFulfilled, (_, { payload }) => payload);
-        builder.addMatcher(appApi.endpoints.createOrder.matchFulfilled, (_, { payload }) => payload);
+        builder.addMatcher(appApi.endpoints.signup.matchFulfilled, (_, { payload }) => fromAuthResponse(payload));
+        builder.addMatcher(appApi.endpoints.login.matchFulfilled, (_, { payload }) => fromAuthResponse(payload));
+        //every cart endpoint returns the whole cart
+        builder.addMatcher(appApi.endpoints.addToCart.matchFulfilled, (state, { payload }) => {
+            state.cart = payload;
+        });
+        builder.addMatcher(appApi.endpoints.updateCartItem.matchFulfilled, (state, { payload }) => {
+            state.cart = payload;
+        });
+        builder.addMatcher(appApi.endpoints.removeFromCart.matchFulfilled, (state, { payload }) => {
+            state.cart = payload;
+        });
+        //a paid order empties the cart on the server, so empty it here too
+        builder.addMatcher(appApi.endpoints.confirmOrder.matchFulfilled, (state) => {
+            state.cart = EMPTY_CART;
+        });
     },
 });
 //action creators are generated for each reducer functions
-export const { logout, addNotification, resetNotifications } = userSlice.actions;
+export const { logout, setUser, addNotification, resetNotifications } = userSlice.actions;
 export default userSlice.reducer;

@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import { Alert, Button, Col, Form, Row } from "react-bootstrap";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
-import { useCreateOrderMutation } from "../services/appApi";
+import { useConfirmOrderMutation, useCreateOrderMutation } from "../services/appApi";
 
 function CheckoutForm() {
   const stripe = useStripe();
@@ -11,79 +11,53 @@ function CheckoutForm() {
   const user = useSelector((state) => state.user);
   const navigate = useNavigate();
   const [alertMessage, setAlertMessage] = useState("");
-  const [createOrder, { isLoading, isError, isSuccess }] =
-    useCreateOrderMutation();
+  const [createOrder] = useCreateOrderMutation();
+  const [confirmOrder, { isSuccess }] = useConfirmOrderMutation();
   const [country, setCountry] = useState("");
   const [address, setAddress] = useState("");
   const [paying, setPaying] = useState(false);
 
+  // The server owns the money: it builds the order from the cart saved in the
+  // database and computes the amount. The browser never sends prices or totals.
   async function handlePay(e) {
     e.preventDefault();
     if (!stripe || !elements || user.cart.count <= 0) return;
     setPaying(true);
+    setAlertMessage("");
 
     try {
-      //fetching our client-secret from backend
-      const { client_secret } = await fetch(
-        `${process.env.REACT_APP_API_URL}/create-payment`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            //     Authorization:
-            //       "Bearer sk_test_51OaHU4SElHmAt7JalhN5PvUS3V7WSV0fztwgO17Q7zW6ymWcyKTe68waCsTAjk7kaq5pWnFmdpjUEuxPPgFI2Wkc00BZQwXg0y",
-          },
-          body: JSON.stringify({
-            amount: user.cart.total,
-            description: "Purchase of Electronics",
-          }),
-        }
-      ).then((res) => res.json());
+      // 1. the server creates a PENDING order and a Stripe PaymentIntent for its total
+      const { orderId, clientSecret } = await createOrder({ address, country }).unwrap();
 
-      // console.log("Client Secret:", client_secret);
+      // before Day 10 the backend has no Stripe yet: the order is placed without paying
+      if (!clientSecret) {
+        navigate("/orders", { state: { message: "Order placed (payments are not set up yet)" } });
+        return;
+      }
 
-      // const cardElementa = elements.getElement(CardElement);
-      // console.log(cardElementa)
-
-      const { paymentIntent } = await stripe.confirmCardPayment(client_secret, {
+      // 2. Stripe charges the card, straight from the browser to Stripe
+      const { error, paymentIntent } = await stripe.confirmCardPayment(clientSecret, {
         payment_method: {
           card: elements.getElement(CardElement),
         },
       });
-
-      // console.log("Payment Intent Result:", paymentIntent);
-
-      setPaying(false);
-      //after paying successfully navigating to orders page
-
-      if (paymentIntent.status === "succeeded") {
-        // Payment succeeded
-        //first creating a document of OrderSchema and saving it
-        // then pushing this order in
-        //the orders array inside user object
-        //it will further update the user cart to initial state
-        createOrder({
-          userId: user.id,
-          cart: user.cart,
-          address,
-          country,
-        }).then((res) => {
-          if (!isLoading && !isError) {
-            //Payment succeeded alert message
-            setAlertMessage(`Payment ${paymentIntent.status}`);
-            // Navigate to the orders page after a delay
-            setTimeout(() => {
-              navigate("/orders");
-            }, 3000);
-          }
-        });
-      } else {
-        // Payment failed
-        setAlertMessage(`Payment ${paymentIntent.status}`);
+      if (error) {
+        // card declined, wrong number, ...
+        setAlertMessage(error.message);
+        return;
       }
-    } catch (error) {
-      console.error("Error processing payment:", error);
-      setAlertMessage("Error processing payment. Please try again.");
+
+      // 3. the server asks Stripe whether the payment succeeded, marks the order PAID
+      //    and empties the cart (userSlice empties the cart here too).
+      //    The cart page hides this form once the cart is empty, so the
+      //    result message is shown on the orders page instead.
+      await confirmOrder(orderId).unwrap();
+      navigate("/orders", { state: { message: `Payment ${paymentIntent.status}. Thank you for your order!` } });
+    } catch (err) {
+      console.error("Error processing payment:", err);
+      setAlertMessage(err?.data?.detail || "Error processing payment. Please try again.");
+    } finally {
+      setPaying(false);
     }
   }
   return (

@@ -34,7 +34,7 @@ function EditProductPage() {
     function handleRemoveImg(imgObj) {
         setImgToRemove(imgObj.publicId);
         axios
-            .delete(`/api/images/${imgObj.publicId}`) // backend endpoint arrives on Day 10
+            .delete("/api/images", { params: { publicId: imgObj.publicId } }) // DELETE /api/images?publicId=... (Day 10)
             .then((res) => {
                 setImgToRemove(null);
                 setImages((prev) => prev.filter((img) => img.publicId !== imgObj.publicId));
@@ -59,8 +59,8 @@ function EditProductPage() {
     function showWidget() {
         const widget = window.cloudinary.createUploadWidget(
             {
-                cloudName: "dfj9gqgd3",
-                uploadPreset: "zgbdqyxi",
+                cloudName: process.env.REACT_APP_CLOUDINARY_CLOUD_NAME,
+                uploadPreset: process.env.REACT_APP_CLOUDINARY_UPLOAD_PRESET,
             },
             (error, result) => {
                 if (!error && result.event === "success") {
@@ -114,7 +114,7 @@ function EditProductPage() {
                             <div className="images-preview-container">
                                 {images.map((image) => (
                                     <div className="image-preview">
-                                        <img src={image.url} />
+                                        <img src={image.url} alt="" />
                                         {imgToRemove !== image.publicId && <i className="fa fa-times-circle" onClick={() => handleRemoveImg(image)}></i>}
                                     </div>
                                 ))}

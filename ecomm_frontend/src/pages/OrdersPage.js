@@ -1,22 +1,24 @@
 import React, { useEffect, useState } from "react";
-import { Badge, Container, Table } from "react-bootstrap";
-import { useSelector } from "react-redux";
+import { Alert, Badge, Container, Table } from "react-bootstrap";
+import { useLocation } from "react-router-dom";
 import axios from "../axios";
 import Loading from "../components/Loading";
 import "./OrdersPage.css";
 import Pagination from "../components/Pagination";
+import { itemCount, statusBadge } from "../orderStatus";
 
 
 function OrdersPage() {
-  const user = useSelector((state) => state.user);
+  //message passed by the checkout ("Payment succeeded...")
+  const message = useLocation().state?.message;
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(false);
 
-  //sending get request to get all the previous orders of that user
+  //getting the logged-in user's orders (the server knows the user from the token)
   useEffect(() => {
     setLoading(true);
     axios
-      .get(`/users/${user.id}/orders`)
+      .get("/api/orders/me")
       .then(({ data }) => {
         setLoading(false);
         setOrders(data);
@@ -32,30 +34,35 @@ function OrdersPage() {
   }
 
   if (orders.length === 0) {
-    return <h1 className="text-center pt-3">No orders yet</h1>;
+    return (
+      <Container>
+        {message && <Alert variant="success" className="mt-3">{message}</Alert>}
+        <h1 className="text-center pt-3">No orders yet</h1>
+      </Container>
+    );
   }
 
   //   to display details of each order
-  function TableRow({ id, status, total, date }) {
+  function TableRow(order) {
+    const { id, status, total, createdAt } = order;
+    const badge = statusBadge(status);
     return (
         <tr>
             <td>{id}</td>
               <td>
-                <Badge
-                  bg={`${status == "processing" ? "warning" : "success"}`}
-                  text="white"
-                >
-                  {status}
+                <Badge bg={badge.bg} text="white">
+                  {badge.label}
                 </Badge>
               </td>
-              <td>{date}</td>
-              {/* for dollar sign */}
-              <td>&#8377;{total}</td>
+              <td>{new Date(createdAt).toLocaleDateString()}</td>
+              <td>{itemCount(order)}</td>
+              <td>${total}</td>
         </tr>
     );
   }
   return (
     <Container>
+      {message && <Alert variant="success" className="mt-3">{message}</Alert>}
       <h1 className="text-center">Your orders</h1>
       <Table responsive striped bordered hover>
         <thead>
@@ -63,6 +70,7 @@ function OrdersPage() {
             <th>#</th>
             <th>Status</th>
             <th>Date</th>
+            <th>Items</th>
             <th>Total</th>
           </tr>
         </thead>
@@ -75,4 +83,3 @@ function OrdersPage() {
 }
 
 export default OrdersPage;
-

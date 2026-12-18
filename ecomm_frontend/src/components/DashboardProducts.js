@@ -1,6 +1,8 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { Table, Button } from "react-bootstrap";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
+import axios from "../axios";
+import { updateProducts } from "../features/productSlice";
 import { Link } from "react-router-dom";
 import { useDeleteProductMutation } from "../services/appApi";
 import Pagination from "./Pagination";
@@ -8,9 +10,15 @@ import "./DashboardProducts.css";
 
 function DashboardProducts() {
   const products = useSelector((state) => state.products);
+  const dispatch = useDispatch();
+
+  //load the products here too, so the page works after a refresh
+  useEffect(() => {
+    axios.get("/api/products").then(({ data }) => dispatch(updateProducts(data)));
+  }, [dispatch]);
 
   // removing the product
-  const [deleteProduct, { isLoading, isSuccess }] = useDeleteProductMutation();
+  const [deleteProduct, { isLoading }] = useDeleteProductMutation();
   //function for removing the product
   //(Day 8: the backend checks the JWT for the ADMIN role instead of trusting a user id)
   function handleDeleteProduct(id) {
@@ -22,7 +30,7 @@ function DashboardProducts() {
     return (
       <tr>
         <td>
-          <img src={pictures[0].url} className="dashboard-product-preview" />
+          <img src={pictures[0].url} alt={name} className="dashboard-product-preview" />
         </td>
         <td>{id}</td>
         <td>{name}</td>

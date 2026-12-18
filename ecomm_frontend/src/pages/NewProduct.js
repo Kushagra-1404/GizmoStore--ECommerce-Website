@@ -21,7 +21,7 @@ function NewProduct() {
     //using axios to send req to the backend to remove the image
     //from the cloudinary storage
     axios
-      .delete(`/api/images/${imgObj.publicId}`) // backend endpoint arrives on Day 10
+      .delete("/api/images", { params: { publicId: imgObj.publicId } }) // DELETE /api/images?publicId=... (Day 10)
       .then((res) => {
         setImgToRemove(null);
         setImages((prev) =>
@@ -54,8 +54,8 @@ function NewProduct() {
     const widget = window.cloudinary.createUploadWidget(
       {
         //cloudinary credentials for using widget
-        cloudName: "dsp3ajdfq",
-        uploadPreset: "e40d0vcw",
+        cloudName: process.env.REACT_APP_CLOUDINARY_CLOUD_NAME,
+        uploadPreset: process.env.REACT_APP_CLOUDINARY_UPLOAD_PRESET,
       },
       (error, result) => {
         if (!error && result.event === "success") {
@@ -139,7 +139,7 @@ function NewProduct() {
                 {images.map((image) => (
                   //to show image preview once we upload the image
                   <div className="image-preview">
-                    <img src={image.url} />
+                    <img src={image.url} alt="" />
                     {/* to hide the icon after it is being clicked */}
                     {imgToRemove !== image.publicId && (
                       //icon for removing image

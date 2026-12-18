@@ -1,51 +1,36 @@
 import React, { useEffect, useState } from "react";
-import { Badge, Button, Modal, Table } from "react-bootstrap";
-import { useSelector } from "react-redux";
+import { Alert, Badge, Button, Modal, Table } from "react-bootstrap";
 import axios from "../axios";
 import Loading from "./Loading";
 import Pagination from "./Pagination";
+import { itemCount, statusBadge } from "../orderStatus";
 
 
 function OrdersAdminPage() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(false);
-  const products = useSelector((state) => state.products);
-  const [orderToShow, setOrderToShow] = useState([]);
-  const [show, setShow] = useState(false);
+  const [error, setError] = useState("");
+  const [orderToShow, setOrderToShow] = useState(null);
 
-  const handleClose = () => setShow(false);
+  const handleClose = () => setOrderToShow(null);
 
-  //sending patch or update request request using axios
-  //to update the order document with this orderId
-  function markShipped(orderId, ownerId) {
+  //marking an order as shipped; the server notifies its owner
+  //and answers with the updated order, which replaces the old one in the list
+  function markShipped(orderId) {
+    setError("");
     axios
-      .patch(`/orders/${orderId}/mark-shipped`, { ownerId })
-      //getting all orders back after updation
-      .then(({ data }) => setOrders(data))
-      .catch((e) => console.log(e));
-  }
-
-  //filtering those products which exists in that particular order
-  function showOrder(productsObj) {
-    let productsToShow = products.filter((product) => productsObj[product.id]);
-    productsToShow = productsToShow.map((product) => {
-      const productCopy = { ...product };
-      //since productsObj[product.id] store the count of that product 
-      //in that order
-      productCopy.count = productsObj[product.id];
-      delete productCopy.description;
-      return productCopy;
-    });
-    console.log(productsToShow);
-    setShow(true);
-    setOrderToShow(productsToShow);
+      .patch(`/api/orders/${orderId}/status`, { status: "SHIPPED" })
+      .then(({ data }) =>
+        setOrders((prev) => prev.map((order) => (order.id === data.id ? data : order)))
+      )
+      .catch((e) => setError(e.response?.data?.detail || "Could not update the order"));
   }
 
   //getting all orders of all users from backend using axios
   useEffect(() => {
     setLoading(true);
     axios
-      .get("/orders")
+      .get("/api/orders")
       .then(({ data }) => {
         setLoading(false);
         setOrders(data);
@@ -64,29 +49,33 @@ function OrdersAdminPage() {
   }
 
 //   to display details of each order
-  function TableRow({ id, count, owner, total, status, products, address }) {
+  function TableRow(order) {
+    const { id, owner, total, status, address, country } = order;
+    const badge = statusBadge(status);
     return (
         <tr>
             <td>{id}</td>
-            {/* ? is used to access reference object(owner i.e user) using its id stored in order object */}
             <td>{owner?.name}</td>
             {/* total count of products in that order*/}
-            <td>{count}</td>
+            <td>{itemCount(order)}</td>
             {/* total price of products in that order */}
-            <td>{total}</td>
-            <td>{address}</td>
+            <td>${total}</td>
+            <td>{address}{country ? `, ${country}` : ""}</td>
             <td>
-                {/* conditional rendering of button depending on order status */}
-                {status === "processing" ? (
-                    <Button size="sm" onClick={() => markShipped(id, owner?.id)}>
-                        Mark as shipped
-                    </Button>
+                {/* the backend decides which status changes are allowed */}
+                {status === "PENDING" || status === "PAID" ? (
+                    <>
+                        <Badge bg={badge.bg} className="me-2">{badge.label}</Badge>
+                        <Button size="sm" onClick={() => markShipped(id)}>
+                            Mark as shipped
+                        </Button>
+                    </>
                 ) : (
-                    <Badge bg="success">Shipped</Badge>
+                    <Badge bg={badge.bg}>{badge.label}</Badge>
                 )}
             </td>
             <td>
-                <span style={{ cursor: "pointer" }} onClick={() => showOrder(products)}>
+                <span style={{ cursor: "pointer" }} onClick={() => setOrderToShow(order)}>
                     View order <i className="fa fa-eye"></i>
                 </span>
             </td>
@@ -95,6 +84,7 @@ function OrdersAdminPage() {
   }
   return (
     <>
+      {error && <Alert variant="danger">{error}</Alert>}
       <Table responsive striped bordered hover>
         <thead>
           <tr>
@@ -103,6 +93,8 @@ function OrdersAdminPage() {
             <th>Items</th>
             <th>Order Total</th>
             <th>Address</th>
+            <th>Status</th>
+            <th>&nbsp;</th>
           </tr>
         </thead>
         <tbody>
@@ -110,21 +102,22 @@ function OrdersAdminPage() {
         </tbody>
       </Table>
 
-    {/* to show order details(product details) of any order */}
-      <Modal show={show} onHide={handleClose}>
+    {/* to show the items of an order (sent by the backend with each order) */}
+      <Modal show={orderToShow !== null} onHide={handleClose}>
         <Modal.Header closeButton>
           <Modal.Title>Order details</Modal.Title>
         </Modal.Header>
-        {orderToShow.map((order) => (
-          <div className="order-details__container d-flex justify-content-around py-2">
+        {orderToShow?.items.map((item) => (
+          <div key={item.productId} className="order-details__container d-flex justify-content-around py-2">
             <img
-              src={order.pictures[0].url}
+              src={item.image}
+              alt={item.name}
               style={{ maxWidth: 100, height: 100, objectFit: "cover" }}
             />
             <p>
-              <span>{order.count} x </span> {order.name}
+              <span>{item.quantity} x </span> {item.name}
             </p>
-            <p>Price: ${Number(order.price) * order.count}</p>
+            <p>Price: ${item.subtotal}</p>
           </div>
         ))}
         <Modal.Footer>

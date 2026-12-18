@@ -20,7 +20,7 @@ function Home() {
   //then calling updateProducts to update state of 'products'
   useEffect(() => {
     axios.get("/api/products").then(({ data }) => dispatch(updateProducts(data)));
-  }, []);
+  }, [dispatch]);
   return (
     <div>
       <img

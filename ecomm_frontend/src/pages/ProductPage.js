@@ -30,6 +30,7 @@ function ProductPage() {
   const [product, setProduct] = useState(null);
   const [similar, setSimilar] = useState(null);
   const [notFound, setNotFound] = useState(false);
+  const [quantity, setQuantity] = useState(1);
   const [addToCart, { isSuccess }] = useAddToCartMutation();
 
   const handleDragStart = (e) => e.preventDefault();
@@ -79,6 +80,7 @@ function ProductPage() {
     <img
       className="product__carousel--image"
       src={picture.url}
+      alt={product.name}
       onDragStart={handleDragStart}
     />
   ));
@@ -119,6 +121,8 @@ function ProductPage() {
               <Form.Select
                 size="lg"
                 style={{ width: "40%", borderRadius: "0" }}
+                value={quantity}
+                onChange={(e) => setQuantity(Number(e.target.value))}
               >
                 <option value="1">1</option>
                 <option value="2">2</option>
@@ -128,14 +132,8 @@ function ProductPage() {
               </Form.Select>
               <Button
                 size="lg"
-                onClick={() =>
-                  addToCart({
-                    userId: user.id,
-                    productId: id,
-                    price: product.price,
-                    image: product.pictures[0].url,
-                  })
-                }
+                //only the product and quantity: the server looks up the price
+                onClick={() => addToCart({ productId: product.id, quantity })}
               >
                 Add to cart
               </Button>

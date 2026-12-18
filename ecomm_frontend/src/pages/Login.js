@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { Button, Col, Container, Form, Row, Alert } from "react-bootstrap";
 import { Link } from 'react-router-dom';
 import { useLoginMutation } from "../services/appApi";
+import GoogleLoginButton from "../components/GoogleLoginButton";
 
 import './signup.css';
 
@@ -19,7 +20,8 @@ function Login() {
             <Col md={6} className="login__form--container">
                 <Form style={{ width:"100%"}} onSubmit={handleLogin}>
                     <h1>Login to your account</h1>
-                    {isError && <Alert variant="danger">{error.data}</Alert>}
+                    {/* backend errors are JSON: { status, title, detail } */}
+                    {isError && <Alert variant="danger">{error.data?.detail || "Something went wrong. Please try again."}</Alert>}
                     <Form.Group>
                         <Form.Label>Email Address</Form.Label>
                         <Form.Control type="email" placeholder="Enter mail" value={email} required onChange={(e)=> setEmail(e.target.value)}/>
@@ -33,6 +35,8 @@ function Login() {
                         so that we don't get login twice */}
                         <Button type="submit" disabled={isLoading}>Login</Button>
                     </Form.Group>
+                    <p className="pt-3 text-center">or</p>
+                    <GoogleLoginButton />
                     <p className="pt-3 text-center">Don't have an account? <Link to="/signup">Create Account</Link></p>
                 </Form>
             </Col>
